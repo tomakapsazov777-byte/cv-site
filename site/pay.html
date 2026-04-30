@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8">
+  <title>Плащане</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 40px;
+      text-align: center;
+    }
+    button {
+      background: #4CAF50;
+      color: white;
+      padding: 15px 25px;
+      border: none;
+      border-radius: 6px;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #45a049;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Плащане за сваляне на PDF CV</h2>
+  <p>Цена: <b>3.00 EUR</b></p>
+
+  <button id="payBtn">Плати</button>
+
+  <script>
+    document.getElementById("payBtn").addEventListener("click", () => {
+      fetch("/.netlify/functions/stripe-checkout")
+        .then(res => res.json())
+        .then(data => {
+          window.location.href = data.url;
+        })
+        .catch(err => {
+          alert("Грешка при стартиране на плащането.");
+          console.error(err);
+        });
+    });
+  </script>
+
+</body>
+</html>

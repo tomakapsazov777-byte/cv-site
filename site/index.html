@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8">
+  <title>AI Europass CV Генератор</title>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+
+  <style>
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      background: #f5f5f5;
+      padding: 20px;
+    }
+
+    #cv {
+      width: 560px;
+      background: white;
+      padding: 20px;
+      border-left: 12px solid #003399;
+      border-radius: 8px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      margin: auto;
+      box-sizing: border-box;
+    }
+
+    h1 { text-align: center; }
+
+    .controls {
+      width: 560px;
+      background: #fff;
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.05);
+      margin-bottom: 20px;
+      box-sizing: border-box;
+    }
+
+    input, textarea, select, button {
+      width: 100%;
+      margin: 8px 0;
+      padding: 10px;
+      font-size: 14px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      box-sizing: border-box;
+    }
+
+    button {
+      cursor: pointer;
+      background: #003399;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      transition: 0.2s;
+    }
+
+    button:hover { background: #002266; }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-row button { flex: 1; min-width: 150px; }
+
+    .cv-layout {
+      display: grid;
+      grid-template-columns: 150px auto;
+      gap: 20px;
+      box-sizing: border-box;
+    }
+
+    .cv-name {
+      font-size: 24px;
+      font-weight: 700;
+      color: #003399;
+    }
+
+    .cv-job {
+      font-size: 15px;
+      color: #444;
+      margin-bottom: 20px;
+    }
+
+    .cv-photo img {
+      width: 150px;
+      height: auto;
+      border-radius: 6px;
+      margin-bottom: 15px;
+    }
+
+    .cv-section {
+      margin-bottom: 22px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .cv-section h3 {
+      margin: 0 0 6px 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: #003399;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cv-section h3 span.icon {
+      font-size: 18px;
+    }
+
+    .cv-section ul { padding-left: 18px; }
+    .cv-section li { margin-bottom: 4px; }
+  </style>
+</head>
+
+<body>
+
+<h1>AI Europass CV Генератор</h1>
+
+<div class="controls">
+  <input id="name" placeholder="Име">
+  <input id="job" placeholder="Позиция">
+  <input id="phone" placeholder="Телефон">
+  <input id="email" placeholder="Имейл">
+
+  <label><b>Снимка:</b></label>
+  <input id="photoInput" type="file" accept="image/*">
+
+  <textarea id="experience" placeholder="Трудов опит (по точки)"></textarea>
+  <textarea id="skills" placeholder="Умения (по точки)"></textarea>
+  <textarea id="education" placeholder="Образование (по точки)"></textarea>
+
+  <label><strong>Дизайн:</strong></label>
+  <select id="designSelect">
+    <option value="cv-design-1">Europass Classic</option>
+    <option value="cv-design-2">Modern</option>
+    <option value="cv-design-3">Minimal</option>
+  </select>
+
+  <div class="btn-row">
+    <button onclick="generateCV()">Генерирай с AI</button>
+    <button onclick="buildFromForm()">Генерирай от формата</button>
+
+    <!-- ⭐ ОПРАВЕНО: Води към pay.html -->
+    <button onclick="window.location.href='pay.html'">Свали PDF</button>
+
+    <button onclick="copyContent()">Копирай</button>
+  </div>
+</div>
+
+<div id="cv"></div>
+
+<script>
+let photoBase64 = "";
+
+const nameInput = document.getElementById("name");
+const jobInput = document.getElementById("job");
+const phoneInput = document.getElementById("phone");
+const emailInput = document.getElementById("email");
+const experienceInput = document.getElementById("experience");
+const skillsInput = document.getElementById("skills");
+const educationInput = document.getElementById("education");
+const cvContainer = document.getElementById("cv");
+const photoInput = document.getElementById("photoInput");
+
+photoInput.addEventListener("change", function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => { photoBase64 = reader.result; };
+  reader.readAsDataURL(file);
+});
+
+function cleanText(text) {
+  let t = text || "";
+
+  const remove = [
+    "Професионален профил","Трудов опит","Умения","Образование","cv","\"cv\"",
+    "Имам нужда от подадените данни","Моля, предоставете информация",
+    "за да мога да съставя CV","Моля, попълнете всички отдели",
+    "Моля, попълнете секциите с конкретни данни","Моля, попълнете секциите",
+    "попълнете секциите","Забележка","--Забележка:--",
+    "[Вашият адрес]","[Вашият телефон]","[Вашият имейл]",
+    "[Име]","[Позиция]","[Опит]","[Вашият професионален профил]",
+    "[Вашето образование]","###","---"
+  ];
+
+  remove.forEach(h => t = t.split(h).join(""));
+
+  t = t.split('"').join("");
+  t = t.split("#").join("");
+  t = t.split("--Име:--").join("");
+  t = t.split("--Позиция:--").join("");
+
+  t = t
+    .split("\n")
+    .map(l => l.trim())
+    .filter(l =>
+      l &&
+      !l.includes("[") &&
+      !l.includes("]") &&
+      !l.includes("Моля, попълнете")
+    )
+    .join("\n");
+
+  t = t
+    .split("\n")
+    .map(line => {
+      let l = line.trimStart();
+      let i = 0;
+      while (i < l.length && l[i] >= '0' && l[i] <= '9') i++;
+      if (i > 0 && l[i] === '.') l = l.slice(i + 1).trimStart();
+      return l;
+    })
+    .join("\n");
+
+  t = t.split("*").join("-");
+  t = t.split("•").join("-");
+
+  while (t.indexOf("  ") !== -1) t = t.replace("  ", " ");
+
+  t = t
+    .split("\n")
+    .map(l => l.trim())
+    .filter(l => l !== "")
+    .join(" ");
+
+  t = t.trim();
+
+  if (t.includes(".")) t = t.split(".")[0].trim() + ".";
+
+  if (t.length < 20) t = "";
+
+  return t;
+}
+
+function listify(text) {
+  if (!text) return "";
+  const lines = text.split("\n").map(l => l.trim()).filter(l => l);
+  return "<ul>" + lines.map(l => `<li>${l}</li>`).join("") + "</ul>";
+}
+
+function renderCV(data) {
+  cvContainer.innerHTML = `
+    <div class="cv-layout">
+      <div class="cv-left">
+        <div class="cv-photo">${photoBase64 ? `<img src="${photoBase64}">` : ""}</div>
+        <div class="cv-name">${data.name}</div>
+        <div class="cv-job">${data.job}</div>
+
+        <div class="cv-section">
+          <h3><span class="icon">📞</span> Лична информация</h3>
+          <p><strong>Телефон:</strong> ${data.phone}</p>
+          <p><strong>Имейл:</strong> ${data.email}</p>
+        </div>
+      </div>
+
+      <div class="cv-right" id="cvRight">
+
+        <div class="cv-section">
+          <h3><span class="icon">⭐</span> Професионален профил</h3>
+          <p><strong>Опитен специалист с доказани умения в работа с клиенти, организация на процеси и управление на комуникацията.</strong></p>
+          ${data.profile ? `<p>${data.profile}</p>` : ""}
+        </div>
+
+        <div class="cv-section">
+          <h3><span class="icon">💼</span> Трудов опит</h3>
+          ${listify(data.experience)}
+        </div>
+
+        <div class="cv-section">
+          <h3><span class="icon">🎓</span> Образование</h3>
+          ${listify(data.education)}
+        </div>
+
+        <div class="cv-section">
+          <h3><span class="icon">🛠️</span> Умения</h3>
+          ${listify(data.skills)}
+        </div>
+
+      </div>
+    </div>
+  `;
+
+  Sortable.create(document.getElementById("cvRight"), { animation: 150 });
+}
+
+async function generateCV() {
+  cvContainer.innerHTML = "<b>Генериране...</b>";
+
+  const fullText =
+    (experienceInput.value || "") + "\n" +
+    (skillsInput.value || "") + "\n" +
+    (educationInput.value || "");
+
+  const payload = { text: fullText.trim() };
+
+  let responseText = "";
+
+  try {
+    const res = await fetch("https://hook.eu1.make.com/912yp9j9z4761k6xagxgjanmeaaqd1qi", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    responseText = await res.text();
+
+    if (responseText.startsWith("{")) {
+      const parsed = JSON.parse(responseText);
+      responseText = parsed.cv || "";
+    }
+
+  } catch (e) {
+    responseText = "";
+  }
+
+  if (responseText.includes("Моля, предоставете необходимите данни")) {
+    responseText = "";
+  }
+
+  const cleaned = cleanText(responseText);
+
+  renderCV({
+    name: nameInput.value || "Тома Капсъзов",
+    job: jobInput.value || "Организатор работа с клиенти",
+    phone: phoneInput.value || "0889129909",
+    email: emailInput.value || "example@mail.com",
+    profile: cleaned,
+    experience: experienceInput.value,
+    skills: skillsInput.value,
+    education: educationInput.value
+  });
+}
+
+function buildFromForm() {
+  renderCV({
+    name: nameInput.value || "Тома Капсъзов",
+    job: jobInput.value || "Организатор работа с клиенти",
+    phone: phoneInput.value || "0889129909",
+    email: emailInput.value || "example@mail.com",
+    profile: "",
+    experience: experienceInput.value,
+    skills: skillsInput.value,
+    education: educationInput.value
+  });
+}
+
+function copyContent() {
+  navigator.clipboard.writeText(cvContainer.innerText);
+  alert("Копирано!");
+}
+</script>
+
+</body>
+</html>
